@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TidyChat
 // @namespace    tidychat
-// @version      1.2.11
+// @version      1.3
 // @description  Calmer Kick chat: pause on hover, keep deleted messages, ignore clears, hide sub and gift spam, timestamps
 // @license      MIT
 // @homepageURL  https://github.com/MrGoatsy/TidyChat
@@ -33,6 +33,7 @@
     altRows: true,
     rowColorA: '#000000',
     rowColorB: '#16181b',
+    squareCorners: true,
     showButton: true,
     shortcut: 'Shift+O',
     hideRewards: true,
@@ -87,6 +88,7 @@
         { key: 'altRows', type: 'bool', label: 'Alternate chat line colours' },
         { key: 'rowColorA', type: 'color', label: 'First line colour' },
         { key: 'rowColorB', type: 'color', label: 'Second line colour' },
+        { key: 'squareCorners', type: 'bool', label: 'Remove rounded corners', desc: 'Applies to channel pages, VODs and popout chat.' },
         { key: 'showButton', type: 'bool', label: 'Show settings button', desc: 'Shown in the top bar, or over chat when the top bar is hidden.' },
         { key: 'shortcut', type: 'hotkey', label: 'Settings shortcut', desc: 'Click the box and press a key combination. Ignored while typing in chat. Backspace clears it.' }
       ]
@@ -144,6 +146,7 @@
     hideOpenChat: ['.z-controls button:has(svg[data-ds-icon="MessagesOutline"])']
   };
   const THEATRE_ONLY = new Set(['hideChannelInfo', 'hideMoreVideos']);
+  const CHANNEL_PAGE = ':root:has(#channel-content, #channel-chatroom)';
   const GEAR_ANCHOR = '[data-testid="kicks-top-nav"]';
   const KICKS_ROW = '[data-ds-icon^="Kicks"], img[src*="/kicks/"]';
   const GIFT_TEXT = /\bgift(ed|s)?\b/;
@@ -855,7 +858,7 @@
       return;
     }
     const anchor = document.querySelector(GEAR_ANCHOR);
-    const nav = anchor?.closest('nav');
+    const nav = anchor?.closest('nav, header');
     if (anchor && nav && nav.getClientRects().length) {
       if (gear.nextElementSibling !== anchor) anchor.before(gear);
       if (!gear.classList.contains('kct-gear-nav')) {
@@ -896,12 +899,13 @@
     }[S.deletedStyle] ?? 'opacity:.5';
     const hover = S.deletedStyle === 'blur' ? '.kct-deleted:hover,.kct-deleted:hover *{filter:none}' : '';
     const alt = S.altRows ? `[data-kct-alt="0"]{background:${S.rowColorA}}[data-kct-alt="1"]{background:${S.rowColorB}}` : '';
+    const square = S.squareCorners ? `${['*', '*::before', '*::after'].map(s => `${CHANNEL_PAGE} ${s}`).join(',')}{border-radius:0!important}` : '';
     const ui = Object.entries(INTERFACE_SELECTORS).flatMap(([k, sels]) => {
       if (!S[k]) return [];
       if (THEATRE_ONLY.has(k)) return sels.map(s => `body:has([data-theatre="true"]) ${s}`);
       return k === 'hideOpenChat' && S.openChatOnlyTheatre ? sels.map(s => `[data-theatre="true"] ${s}`) : sels;
     });
-    return `.kct-deleted,.kct-deleted *{${deleted}}${hover}${alt}` + [...ui, ...D.pageSelectors].map(s => `${s}{display:none!important}`).join('');
+    return `.kct-deleted,.kct-deleted *{${deleted}}${hover}${alt}${square}` + [...ui, ...D.pageSelectors].map(s => `${s}{display:none!important}`).join('');
   }
 
   /**
